@@ -220,19 +220,20 @@ function generateMap() {
 
 // 坦克对象
 function createTank(tx, ty, dir, type) {
+  const spd = type === 'player' ? 1.2 : 0.5;
   return {
     x: tx, y: ty,
     dir: dir,
     type: type, // 'player' or 'enemy'
     hp: type === 'player' ? 1 : 1,
-    speed: type === 'player' ? 1.2 : 0.8,
+    speed: spd,
     cooldown: 0,
     cooldownMax: type === 'player' ? 15 : 30,
     alive: true,
     moveTimer: 0,
+    moveCooldown: type === 'player' ? 1 : Math.floor(2.5 / spd),
     dirChangeTimer: 0,
     shootTimer: 0,
-    // 用于平滑移动
     pixelX: tx * TILE,
     pixelY: ty * TILE,
     moving: false
@@ -303,12 +304,12 @@ function updateEnemyAI(enemy) {
   // 随机改变方向
   if (enemy.dirChangeTimer <= 0) {
     enemy.dir = Math.floor(Math.random() * 4);
-    enemy.dirChangeTimer = 30 + Math.floor(Math.random() * 60);
+    enemy.dirChangeTimer = 60 + Math.floor(Math.random() * 90);
     enemy.moving = Math.random() > 0.2;
   }
 
   // 也向玩家方向移动 (概率)
-  if (game.player && game.player.alive && Math.random() < 0.4) {
+  if (game.player && game.player.alive && Math.random() < 0.3) {
     const dx = game.player.x - enemy.x;
     const dy = game.player.y - enemy.y;
     if (Math.abs(dx) > Math.abs(dy)) {
@@ -316,11 +317,12 @@ function updateEnemyAI(enemy) {
     } else {
       enemy.dir = dy > 0 ? DIR.DOWN : DIR.UP;
     }
-    enemy.dirChangeTimer = 20 + Math.floor(Math.random() * 30);
+    enemy.dirChangeTimer = 40 + Math.floor(Math.random() * 50);
   }
 
-  // 移动
-  if (enemy.moving) {
+  // 移动冷却 - 控制敌人速度
+  enemy.moveTimer--;
+  if (enemy.moveTimer <= 0 && enemy.moving) {
     const nx = enemy.x + DX[enemy.dir];
     const ny = enemy.y + DY[enemy.dir];
     if (!isBlocked(nx, ny, enemy)) {
@@ -328,15 +330,16 @@ function updateEnemyAI(enemy) {
       enemy.y = ny;
     } else {
       enemy.dir = Math.floor(Math.random() * 4);
-      enemy.dirChangeTimer = 10;
+      enemy.dirChangeTimer = 20;
     }
+    enemy.moveTimer = enemy.moveCooldown;
   }
 
   // 射击
   enemy.shootTimer--;
   if (enemy.shootTimer <= 0) {
     fireBullet(enemy);
-    enemy.shootTimer = 30 + Math.floor(Math.random() * 40);
+    enemy.shootTimer = 50 + Math.floor(Math.random() * 60);
   }
 }
 
@@ -356,10 +359,12 @@ function spawnEnemy() {
 
   const sp = points[Math.floor(Math.random() * points.length)];
   const enemy = createTank(sp.x, sp.y, DIR.DOWN, 'enemy');
-  enemy.speed = 0.6 + Math.random() * 0.4;
-  enemy.cooldownMax = 20 + Math.floor(Math.random() * 20);
-  enemy.dirChangeTimer = 20;
-  enemy.shootTimer = 30 + Math.floor(Math.random() * 30);
+  enemy.speed = 0.4 + Math.random() * 0.3;
+  enemy.cooldownMax = 25 + Math.floor(Math.random() * 25);
+  enemy.moveCooldown = Math.floor(3.0 / enemy.speed);
+  enemy.moveTimer = Math.floor(Math.random() * enemy.moveCooldown);
+  enemy.dirChangeTimer = 30;
+  enemy.shootTimer = 40 + Math.floor(Math.random() * 40);
   enemy.moving = true;
 
   game.enemies.push(enemy);
